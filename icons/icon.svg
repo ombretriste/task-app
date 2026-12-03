@@ -1,20 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="g" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#c026d3"/><stop offset=".55" stop-color="#e879f9"/><stop offset="1" stop-color="#f5d0fe"/>
-    </linearGradient>
-    <radialGradient id="bg" cx="30%" cy="20%" r="90%">
-      <stop offset="0" stop-color="#2a0f2d"/><stop offset="1" stop-color="#0f0810"/>
-    </radialGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86198f"/><stop offset=".55" stop-color="#c026d3"/><stop offset="1" stop-color="#e879f9"/></linearGradient>
+    <linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
   </defs>
   <rect width="512" height="512" fill="url(#bg)"/>
-  <!-- Emblema de líneas finas dentro de la zona segura (≈70 %) -->
-  <g transform="translate(256 256) scale(2.9) translate(-60 -60)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="60" cy="60" r="52" stroke="url(#g)" stroke-width="1.6"/>
-    <circle cx="60" cy="60" r="42" stroke="url(#g)" stroke-width="1" stroke-dasharray="2 5" opacity=".6"/>
-    <rect x="37" y="37" width="46" height="46" rx="10" stroke="url(#g)" stroke-width="2.2"/>
-    <path d="M47 61l9 9 18-19" stroke="url(#g)" stroke-width="2.6"/>
-    <circle cx="47" cy="61" r="2.8" fill="#c026d3" stroke="none"/>
-    <circle cx="56" cy="70" r="2.8" fill="#e879f9" stroke="none"/>
+  <rect width="512" height="512" fill="url(#sh)"/>
+  <!-- Casilla blanca con el tic (mismas coordenadas que logoSVG, en una rejilla de 120) -->
+  <g transform="scale(4.2667)" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 28h32a16 16 0 0 1 16 16v32a16 16 0 0 1-16 16H44a16 16 0 0 1-16-16V44a16 16 0 0 1 16-16z" stroke-width="6.5"/>
+    <path d="M43 61l11 11 23-24" stroke-width="8"/>
   </g>
 </svg>

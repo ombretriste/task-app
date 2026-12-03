@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.11.1';
+const APP_VERSION = '0.12.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -46,23 +46,34 @@ const ICONS = {
 const icon = (name, size = 22, sw = 1.4) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
-// Logo de TaskCTRL: anillo fino, anillo discontinuo, arco y casilla marcada de líneas finas
+// Logo de TaskCTRL (by OmT Finance), como UnderCTRL 2.0 y las demás: una casilla blanca con el tic
+// sobre un cuadrado redondeado con degradado fucsia (sin anillos ni arco). En la entrada el cuadrado
+// aparece, la casilla se dibuja, luego el tic, y un brillo lo recorre (clases lg-*, animadas solo
+// dentro de .splash). Cada logo lleva sus propios id (puede haber varios en la página).
 let logoCount = 0;
 function logoSVG(size) {
-  const id = `tc-g${logoCount++}`;
+  const n = logoCount++;
   return `
     <svg class="logo-mark" viewBox="0 0 120 120" width="${size}" height="${size}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <defs>
-        <linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stop-color="#c026d3"/><stop offset=".55" stop-color="#e879f9"/><stop offset="1" stop-color="#f5d0fe"/>
+        <linearGradient id="tc-bg${n}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#86198f"/><stop offset=".55" stop-color="#c026d3"/><stop offset="1" stop-color="#e879f9"/>
         </linearGradient>
+        <linearGradient id="tc-gl${n}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="tc-sh${n}" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <clipPath id="tc-cl${n}"><rect width="120" height="120" rx="26.9"/></clipPath>
       </defs>
-      <circle cx="60" cy="60" r="52" stroke="url(#${id})" stroke-width="1.2" opacity=".55"/>
-      <circle cx="60" cy="60" r="42" stroke="url(#${id})" stroke-width=".8" stroke-dasharray="2 5" opacity=".6"/>
-      <path class="logo-arc" pathLength="1" d="M60 8 A52 52 0 1 1 14.97 86" stroke="url(#${id})" stroke-width="3"/>
-      <circle class="logo-dot" cx="14.97" cy="86" r="3" fill="#e879f9" stroke="none"/>
-      <rect x="37" y="37" width="46" height="46" rx="10" stroke="url(#${id})" stroke-width="1.8"/>
-      <path d="M47 61l9 9 18-19" stroke="url(#${id})" stroke-width="3"/>
+      <g class="lg-tile">
+        <rect width="120" height="120" rx="26.9" fill="url(#tc-bg${n})"/>
+        <rect width="120" height="120" rx="26.9" fill="url(#tc-gl${n})"/>
+      </g>
+      <g clip-path="url(#tc-cl${n})"><rect class="lg-shine" x="-50" y="-10" width="34" height="140" fill="url(#tc-sh${n})"/></g>
+      <path class="lg-box" pathLength="1" d="M44 28h32a16 16 0 0 1 16 16v32a16 16 0 0 1-16 16H44a16 16 0 0 1-16-16V44a16 16 0 0 1 16-16z" stroke="#fff" stroke-width="6.5"/>
+      <path class="lg-tick" pathLength="1" d="M43 61l11 11 23-24" stroke="#fff" stroke-width="8"/>
     </svg>`;
 }
 document.querySelectorAll('[data-logo]').forEach((el) => { el.innerHTML = logoSVG(Number(el.dataset.logo)); });
@@ -1465,20 +1476,22 @@ function openInfoSheet() {
 // ---------- Opciones de visualización (modo y fondo) ----------
 
 const WALLS = {
-  fucsia: { name: 'Fucsia', c: ['232 121 249', '245 208 254', '192 38 211', '236 72 153'] },
-  noche: { name: 'Noche', c: ['129 140 248', '196 181 253', '99 102 241', '79 70 229'] },
-  menta: { name: 'Menta', c: ['52 211 153', '134 239 172', '45 212 191', '22 163 74'] },
-  glaciar: { name: 'Glaciar', c: ['96 165 250', '186 230 253', '56 189 248', '37 99 235'] },
+  fucsia: { name: 'Fucsia', c: ['217 70 239', '236 72 153', '192 38 211', '244 114 182'] },
+  noche: { name: 'Noche', c: ['99 102 241', '139 92 246', '59 130 246', '79 70 229'] },
+  menta: { name: 'Menta', c: ['20 184 166', '34 197 94', '6 182 212', '16 185 129'] },
+  glaciar: { name: 'Glaciar', c: ['59 130 246', '14 165 233', '6 182 212', '37 99 235'] },
 };
 const lightQuery = matchMedia('(prefers-color-scheme: light)');
-let display = { theme: 'auto', wall: 'fucsia', ...load(DISPLAY_KEY, {}) };
+let display = { theme: 'auto', wall: 'fucsia', ui: 'apple', ...load(DISPLAY_KEY, {}) };
 if (!WALLS[display.wall]) display.wall = 'fucsia';
 
 function applyDisplay() {
   const light = display.theme === 'light' || (display.theme === 'auto' && lightQuery.matches);
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
   document.documentElement.dataset.wall = display.wall;
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#fcf4fd' : '#0f0810');
+  const apple = display.ui !== 'omt'; // estilo Apple por defecto, como UnderCTRL 2.0; OmT es el de siempre
+  document.documentElement.dataset.ui = apple ? 'apple' : 'omt';
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', apple ? (light ? '#f2f2f7' : '#000000') : light ? '#fcf4fd' : '#0f0810');
 }
 lightQuery.addEventListener('change', () => { if (display.theme === 'auto') applyDisplay(); });
 
@@ -1502,14 +1515,26 @@ function openDisplaySheet() {
           `<button type="button" data-theme-opt="${v}" class="${display.theme === v ? 'on' : ''}" aria-pressed="${display.theme === v}">${l}</button>`).join('')}
       </div>
       <p class="muted small">${display.theme === 'auto' ? 'Sigue el modo claro u oscuro del sistema.' : '&nbsp;'}</p>
-      <p class="opt-label">Fondo</p>
+      <p class="opt-label">Estilo</p>
+      <div class="seg" role="group" aria-label="Estilo">
+        ${[['apple', 'Apple'], ['omt', 'OmT']].map(([v, l]) =>
+          `<button type="button" data-ui-opt="${v}" class="${(display.ui === 'omt' ? 'omt' : 'apple') === v ? 'on' : ''}" aria-pressed="${(display.ui === 'omt' ? 'omt' : 'apple') === v}">${l}</button>`).join('')}
+      </div>
+      <p class="muted small">${display.ui === 'omt' ? 'El estilo de siempre, con fondos de color.' : 'Como las apps de Apple: fondo liso, listas agrupadas y colores del sistema.'}</p>
+      ${display.ui === 'omt' ? `<p class="opt-label">Fondo</p>
       <div class="walls">
         ${Object.entries(WALLS).map(([k, w]) =>
           `<button type="button" class="wall ${display.wall === k ? 'on' : ''}" data-wall-opt="${k}" style="background:${wallPreview(k)}" aria-pressed="${display.wall === k}">${w.name}</button>`).join('')}
-      </div>
+      </div>` : ''}
       <div class="body-actions"><button class="done-btn" type="button" data-done>Listo</button></div>`;
     sheet.querySelectorAll('[data-theme-opt]').forEach((b) => b.addEventListener('click', () => {
       display.theme = b.dataset.themeOpt;
+      save(DISPLAY_KEY, display);
+      applyDisplay();
+      draw();
+    }));
+    sheet.querySelectorAll('[data-ui-opt]').forEach((b) => b.addEventListener('click', () => {
+      display.ui = b.dataset.uiOpt;
       save(DISPLAY_KEY, display);
       applyDisplay();
       draw();
@@ -1561,10 +1586,12 @@ document.querySelector('main').addEventListener('click', (e) => {
 
 // ---------- Pantalla de inicio ----------
 
-// Sin botón Entrar: el logo aparece (el arco se dibuja), se ve un instante y se pasa sola a la app
-// con la transición de cristal, como en ChatCTRL.
-const SPLASH_HOLD_MS = 1700;
-const SPLASH_OUT_MS = 1200;
+// Sin botón Entrar, como UnderCTRL 2.0: el icono aparece, la casilla se dibuja, luego el tic y lo recorre
+// un brillo; después se pasa sola a la app con la transición de cristal. La espera acaba cuando el brillo
+// lo ha recorrido una vez: si se cambian los tiempos de .lg-shine en styles.css, cambiarlos aquí.
+const SHINE_DELAY_MS = 600, SHINE_CYCLE_MS = 2400;
+const SPLASH_HOLD_MS = SHINE_DELAY_MS + SHINE_CYCLE_MS * 0.41 + 100;
+const SPLASH_OUT_MS = 700;
 function enterApp() {
   const body = document.body;
   if (!$('splash') || body.classList.contains('entering')) return;

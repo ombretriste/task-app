@@ -2,9 +2,17 @@
 
 *by OmT Finance*
 
-Versión **0.11.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
+Versión **0.12.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
 
 App web instalable (PWA) para apuntar tareas pendientes con fecha límite y prioridad, ordenadas por prioridad, con un tic de «hecha» y avisos que se repiten más a menudo cuanto más urgente es la tarea.
+
+
+## Estilo (desde la 0.12.0, como UnderCTRL 2.0, PayCTRL 2.0 y las demás)
+
+- **Estilo Apple por defecto**: fondo liso negro o gris claro, cada prioridad como una lista agrupada con separadores (como Recordatorios), interruptores y botones de iOS, barra de material translúcido, colores del sistema (rojo, naranja y verde para las prioridades) y cifras en SF Pro Rounded (`html[data-ui="apple"]`, bloque al final de `styles.css`). El **estilo OmT** de siempre (fondos de color) queda como opción en ⋯ → Opciones de visualización (`display.ui`, también en `boot.js` antes de pintar).
+- **Icono nuevo**: una casilla blanca con el tic sobre un cuadrado con degradado fucsia, sin anillos ni arco (`logoSVG`, `icons/icon.svg`; PNG con `qlmanage -t -s 512` + `sips`, el maskable con el dibujo al 80 %).
+- **Entrada el doble de rápida**: el icono aparece, la casilla se dibuja, luego el tic y lo recorre un brillo (`.lg-*` en `.splash`); el cristal dura 0,7 s. `SHINE_DELAY_MS`/`SHINE_CYCLE_MS` en `app.js` deben coincidir con `.lg-shine`.
+- Fondos OmT con colores más vivos y distintos entre sí.
 
 ## Funcionamiento
 
