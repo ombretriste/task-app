@@ -947,13 +947,6 @@ button.hero-card:active { transform: scale(.985); }
 @keyframes hc-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes hc-shine { 0% { transform: translateX(-100%); } 30%, 100% { transform: translateX(100%); } }
 @keyframes hc-bob { 50% { transform: translateY(-3px) rotate(-4deg); } }
-.hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.hs { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.hs span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hs b { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-size: 26px; font-weight: 700; line-height: 1; }
-.hs.today b { color: var(--p1); }
-.hs.late b { color: var(--p2); }
-:root[data-ui="apple"] .hs { border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: var(--radius); }
 .summary .notif-cta { margin-top: 0; }
 :root[data-ui="omt"] .summary .notif-cta { background: var(--surface); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 @media (max-width: 380px) { .hc-title { font-size: 20px; } .hc-count b { font-size: 34px; } }

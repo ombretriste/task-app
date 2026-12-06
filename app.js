@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.16.0';
+const APP_VERSION = '0.16.1';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -311,7 +311,7 @@ function render() {
 }
 
 // Resumen: tarjeta de color con la tarea más urgente, como la del próximo plan en BingAPP.
-// El color va con su prioridad (verde y fucsia cuando no queda nada); debajo, tres cifras.
+// El color va con su prioridad (verde y fucsia cuando no queda nada).
 // Colores de las tarjetas según la prioridad ORIGINAL de la tarea; las vencidas tienen un tono propio
 // de su prioridad (granate, naranja tostado, verde azulado) para que se distingan de las que no lo están.
 const HERO = {
@@ -366,19 +366,10 @@ function renderSummary() {
   el.className = 'summary'; // sin el aspecto de tarjeta: la tarjeta es la de color
   const pending = pendingTasks();
   const today = todayISO();
-  const late = pending.filter((t) => t.due && t.due < today).length;
-  const forToday = pending.filter((t) => t.due === today).length;
-  const week = pending.filter((t) => t.due && t.due > today && daysBetween(today, t.due) <= 7).length;
   const notifOff = !data.settings.on || !('Notification' in window) || Notification.permission !== 'granted';
   const cta = notifOff
     ? `<button type="button" class="notif-cta" data-notif>${icon('bell', 20)}<span>${TT().cta}</span></button>`
     : '';
-  const stats = `
-    <div class="hero-stats">
-      <div class="hs${forToday ? ' today' : ''}"><span>Para hoy</span><b>${forToday}</b></div>
-      <div class="hs${late ? ' late' : ''}"><span>Vencidas</span><b>${late}</b></div>
-      <div class="hs"><span>Esta semana</span><b>${week}</b></div>
-    </div>`;
   if (!pending.length) {
     const h = HERO.done;
     el.innerHTML = `${cta}
@@ -419,8 +410,7 @@ function renderSummary() {
     <div class="hero-wrap">
       <div class="hero-track" id="hero-track">${cards.map(card).join('')}</div>
       ${cards.length > 1 ? `<div class="hero-dots" role="tablist" aria-label="Tarjetas">${cards.map((t, i) => `<button type="button" data-hero-dot="${i}" aria-label="Tarjeta ${i + 1} de ${cards.length}"></button>`).join('')}</div>` : ''}
-    </div>
-    ${stats}`;
+    </div>`;
   setupHero();
 }
 
