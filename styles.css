@@ -958,3 +958,19 @@ button.hero-card:active { transform: scale(.985); }
 :root[data-ui="omt"] .summary .notif-cta { background: var(--surface); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 @media (max-width: 380px) { .hc-title { font-size: 20px; } .hc-count b { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) { .hero-card, .hc-shine, .hc-emoji { animation: none !important; } }
+
+/* Carrusel del resumen: varias tarjetas que se deslizan a los lados (y solas cada pocos segundos) */
+.hero-wrap { display: grid; gap: 8px; min-width: 0; }
+.hero-track {
+  display: flex; gap: 0; overflow-x: auto; overflow-y: visible; scroll-snap-type: x mandatory; scrollbar-width: none;
+  overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+  /* hueco para la sombra de color de las tarjetas sin que el carrusel la corte */
+  margin: -6px -16px -24px; padding: 6px 16px 24px; scroll-padding: 0 16px;
+}
+.hero-track::-webkit-scrollbar { display: none; }
+.hero-track > .hero-card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.hero-track > .hero-card + .hero-card { margin-left: 32px; }
+.hero-dots { display: flex; justify-content: center; gap: 6px; margin-top: -2px; }
+.hero-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: width .25s ease, background .25s ease; }
+.hero-dots button.on { width: 18px; background: var(--accent); }
+@media (max-width: 380px) { .hero-track { margin: -6px -12px -24px; padding: 6px 12px 24px; scroll-padding: 0 12px; } }

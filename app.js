@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.13.0';
+const APP_VERSION = '0.14.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -348,24 +348,77 @@ function renderSummary() {
       </div>`;
     return;
   }
-  const top = pending[0];
-  const lvl = effLevel(top, today);
-  const h = HERO[lvl];
-  const when = top.due ? cap(dueText(top.due, today)) : 'Sin fecha límite';
+  // Tarjetas: primero las vencidas (de cualquier prioridad, la más antigua antes) y luego las rojas
+  // próximas (sin fecha o que vencen en los próximos 7 días), en el orden de la lista. Si no hay
+  // ninguna, la más urgente.
+  const overdue = pending.filter((t) => t.due && t.due < today).sort((a, b) => a.due.localeCompare(b.due) || b.prio - a.prio);
+  const red = pending.filter((t) => !(t.due && t.due < today) && t.prio === TOP && (!t.due || daysBetween(today, t.due) <= HERO_DAYS));
+  const featured = [...overdue, ...red].slice(0, HERO_MAX);
+  const cards = featured.length ? featured : [pending[0]];
   const dots = PRIOS.map((p) => ({ p, n: pending.filter((t) => t.prio === p.lvl).length })).filter((c) => c.n)
     .map((c) => `<span class="hc-dot">${c.p.dot} ${c.n}</span>`).join('');
+  const card = (t) => {
+    const lvl = effLevel(t, today);
+    const h = HERO[lvl];
+    const late = t.due && t.due < today;
+    const when = t.due ? cap(dueText(t.due, today)) : 'Sin fecha límite';
+    return `
+      <button type="button" class="hero-card p${lvl}" data-edit="${t.id}" data-hero="${t.id}" style="--hero:${h.grad};--hero-glow:${h.glow}" aria-label="Abrir la tarea ${esc(t.title)}">
+        <span class="hc-shine"></span>
+        <span class="hc-top"><span class="hc-pill">${icon('bell', 13, 2)} ${esc(late ? 'Vencida' : h.label)}</span>
+          <span class="hc-count"><b>${pending.length}</b><small>${esc(TT().things(pending.length))}</small></span></span>
+        <span class="hc-body"><span class="hc-emoji">${late && lvl < TOP ? '⏰' : h.emoji}</span>
+          <span class="hc-text"><span class="hc-title">${esc(t.title)}</span>
+            <span class="hc-when${late ? ' late' : ''}">${esc(when)}</span>
+            ${t.loc?.name ? `<span class="hc-where">${icon('pin', 14)} ${esc(t.loc.name)}</span>` : ''}</span></span>
+        <span class="hc-foot">${dots}<span class="hc-tap">Ver tarea ${icon('next', 14, 2)}</span></span>
+      </button>`;
+  };
   el.innerHTML = `${cta}
-    <button type="button" class="hero-card p${lvl}" data-edit="${top.id}" style="--hero:${h.grad};--hero-glow:${h.glow}" aria-label="Abrir la tarea más urgente">
-      <span class="hc-shine"></span>
-      <span class="hc-top"><span class="hc-pill">${icon('bell', 13, 2)} ${esc(h.label)}</span>
-        <span class="hc-count"><b>${pending.length}</b><small>${esc(TT().things(pending.length))}</small></span></span>
-      <span class="hc-body"><span class="hc-emoji">${h.emoji}</span>
-        <span class="hc-text"><span class="hc-title">${esc(top.title)}</span>
-          <span class="hc-when${top.due && top.due < today ? ' late' : ''}">${esc(when)}</span>
-          ${top.loc?.name ? `<span class="hc-where">${icon('pin', 14)} ${esc(top.loc.name)}</span>` : ''}</span></span>
-      <span class="hc-foot">${dots}<span class="hc-tap">Ver tarea ${icon('next', 14, 2)}</span></span>
-    </button>
+    <div class="hero-wrap">
+      <div class="hero-track" id="hero-track">${cards.map(card).join('')}</div>
+      ${cards.length > 1 ? `<div class="hero-dots" role="tablist" aria-label="Tarjetas">${cards.map((t, i) => `<button type="button" data-hero-dot="${i}" aria-label="Tarjeta ${i + 1} de ${cards.length}"></button>`).join('')}</div>` : ''}
+    </div>
     ${stats}`;
+  setupHero();
+}
+
+// ---------- Carrusel del resumen: se desplaza solo mientras la app está abierta ----------
+// Cada HERO_EVERY_MS pasa a la siguiente tarjeta (y vuelve a la primera al final). Si la mueves con el
+// dedo o tocas un punto, espera HERO_PAUSE_MS antes de seguir. Al volver a pintar se queda en la misma tarea.
+const HERO_DAYS = 7, HERO_MAX = 8;
+const HERO_EVERY_MS = 5000, HERO_PAUSE_MS = 9000;
+let heroId = null;       // tarea de la tarjeta a la vista
+let heroTouched = 0;     // última vez que el usuario lo movió
+let heroTimer = null;
+const heroIndex = (track) => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+function heroGo(track, i, smooth = true) {
+  track.scrollTo({ left: i * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+}
+function heroMark(track) {
+  const i = heroIndex(track);
+  heroId = track.children[i]?.dataset.hero || heroId;
+  document.querySelectorAll('[data-hero-dot]').forEach((d, k) => d.classList.toggle('on', k === i));
+}
+function setupHero() {
+  const track = $('hero-track');
+  if (!track) return;
+  const ids = [...track.children].map((c) => c.dataset.hero);
+  const start = Math.max(0, ids.indexOf(heroId));
+  requestAnimationFrame(() => { heroGo(track, start, false); heroMark(track); });
+  track.addEventListener('scroll', () => heroMark(track), { passive: true });
+  ['pointerdown', 'touchstart', 'wheel'].forEach((ev) => track.addEventListener(ev, () => { heroTouched = Date.now(); }, { passive: true }));
+  document.querySelectorAll('[data-hero-dot]').forEach((d) => d.addEventListener('click', () => {
+    heroTouched = Date.now();
+    heroGo(track, Number(d.dataset.heroDot));
+  }));
+  clearInterval(heroTimer);
+  if (ids.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  heroTimer = setInterval(() => {
+    const t = $('hero-track');
+    if (!t || document.hidden || document.querySelector('.sheet-backdrop') || Date.now() - heroTouched < HERO_PAUSE_MS) return;
+    heroGo(t, (heroIndex(t) + 1) % t.children.length);
+  }, HERO_EVERY_MS);
 }
 
 function taskCard(t) {
