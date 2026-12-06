@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.15.0';
+const APP_VERSION = '0.16.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -404,7 +404,7 @@ function renderSummary() {
     const h = HERO[late ? `late${t.prio}` : t.prio];
     const when = t.due ? cap(dueText(t.due, today)) : 'Sin fecha límite';
     return `
-      <button type="button" class="hero-card p${lvl}" data-edit="${t.id}" data-hero="${t.id}" style="--hero:${h.grad};--hero-glow:${h.glow}" aria-label="Abrir la tarea ${esc(t.title)}">
+      <button type="button" class="hero-card p${lvl}" data-summary="${t.id}" data-hero="${t.id}" style="--hero:${h.grad};--hero-glow:${h.glow}" aria-label="Resumen de la tarea ${esc(t.title)}">
         <span class="hc-shine"></span>
         <span class="hc-top"><span class="hc-pill">${icon('bell', 13, 2)} ${esc(h.label)}</span>
           <span class="hc-count"><b>${pending.length}</b><small>${esc(TT().things(pending.length))}</small></span></span>
@@ -412,7 +412,7 @@ function renderSummary() {
           <span class="hc-text"><span class="hc-title">${esc(t.title)}</span>
             <span class="hc-when${late ? ' late' : ''}">${esc(when)}</span>
             ${t.loc?.name ? `<span class="hc-where">${icon('pin', 14)} ${esc(t.loc.name)}</span>` : ''}</span></span>
-        <span class="hc-foot">${dots}<span class="hc-tap">Ver tarea ${icon('next', 14, 2)}</span></span>
+        <span class="hc-foot">${dots}<span class="hc-tap">Ver resumen ${icon('next', 14, 2)}</span></span>
       </button>`;
   };
   el.innerHTML = `${cta}
@@ -643,6 +643,51 @@ function dateShortcuts() {
   const dow = new Date().getDay();
   const toSat = dow === 6 || dow === 0 ? 0 : 6 - dow;
   return [['', 'Sin fecha'], [todayISO(), 'Hoy'], [addDaysISO(1), 'Mañana'], [addDaysISO(toSat), 'El finde'], [addDaysISO(7), 'En una semana']];
+}
+
+// Resumen emergente de una tarjeta del resumen (como el del próximo viaje en TripCTRL): franja con el
+// color de la tarjeta, el icono grande y cuánto falta; debajo lo esencial. Desde ahí se marca como hecha
+// o se abre la tarea completa (el editor).
+function openTaskSummary(id) {
+  const t = data.tasks.find((x) => x.id === id);
+  if (!t) return;
+  trackLabel('resumen-tarea');
+  closeSheet();
+  const today = todayISO();
+  const late = !!(t.due && t.due < today);
+  const h = HERO[late ? `late${t.prio}` : t.prio];
+  const n = t.due ? daysBetween(today, t.due) : null;
+  const count = n === null ? '<small>Sin fecha</small>'
+    : n < 0 ? `${-n} <small>${-n === 1 ? 'día tarde' : 'días tarde'}</small>`
+    : n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : `${n} <small>días</small>`;
+  const longDate = (iso) => cap(new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' }));
+  const p = PRIO(t.prio);
+  const back = document.createElement('div');
+  back.className = 'sheet-backdrop center';
+  back.innerHTML = `
+    <section class="sheet task-pop" role="dialog" aria-modal="true" aria-label="Resumen de la tarea" style="--grad-card:${h.grad}">
+      <div class="tp-hero"><span class="hc-shine"></span><span class="tp-emoji">${heroIcon(t, late)}</span><span class="tp-count">${count}</span></div>
+      <h2>${esc(t.title)}</h2>
+      <div class="tp-facts">
+        <p class="${late ? 'warn' : ''}">${icon('calendar', 18)}<span>${t.due ? `${esc(longDate(t.due))} · ${esc(dueText(t.due, today))}` : 'Sin fecha límite'}</span></p>
+        <p>${icon('bell', 18)}<span><span class="prio-pill p${t.prio}">${esc(prioName(t.prio, TT()))}</span> <span class="muted">${esc(p.freq.toLowerCase())}${t.due && t.due <= today && t.prio < TOP ? ' (hoy sube un nivel)' : ''}</span></span></p>
+        ${t.repeat ? `<p>${icon('repeat', 18)}<span>Se repite cada año</span></p>` : ''}
+        ${t.loc ? `<p>${icon('pin', 18)}<button type="button" class="tp-link" data-pop-map>${esc(t.loc.name || 'Ver en Mapas')}</button></p>` : ''}
+        ${t.url ? `<p>${icon('link', 18)}<button type="button" class="tp-link" data-pop-url>${esc(urlHost(t.url))}</button></p>` : ''}
+        ${t.src === 'trip' ? `<p>${icon('plane', 18)}<span>Del viaje «${esc(t.trip || 'TripCTRL')}»</span></p>` : ''}
+      </div>
+      ${t.notes ? `<p class="tp-notes">${esc(t.notes)}</p>` : ''}
+      <button class="ghost-btn tp-done" type="button" data-pop-done>${icon('check', 18, 2)} ${t.repeat && t.due ? 'Hecha (vuelve el año que viene)' : 'Marcar como hecha'}</button>
+      <div class="tp-actions"><button class="ghost-btn" type="button" data-x>Cerrar</button><button class="done-btn" type="button" data-full>Ver tarea completa</button></div>
+    </section>`;
+  document.body.append(back);
+  back.addEventListener('click', (e) => {
+    if (e.target === back || e.target.closest('[data-x]')) return closeSheet();
+    if (e.target.closest('[data-full]')) return openEditor(t.id);
+    if (e.target.closest('[data-pop-map]')) return void window.open(mapsHref(t.loc), '_blank', 'noopener');
+    if (e.target.closest('[data-pop-url]')) return void window.open(t.url, '_blank', 'noopener');
+    if (e.target.closest('[data-pop-done]')) { closeSheet(); toggleDone(t.id); }
+  });
 }
 
 function openEditor(id) {
@@ -1680,6 +1725,8 @@ document.querySelector('main').addEventListener('click', (e) => {
   if (act) return completeBySwipe(act.parentElement);
   const check = e.target.closest('[data-check]');
   if (check) return toggleDone(check.dataset.check);
+  const sum = e.target.closest('[data-summary]');
+  if (sum) return openTaskSummary(sum.dataset.summary);
   const map = e.target.closest('[data-map]');
   if (map) {
     const t = data.tasks.find((x) => x.id === map.dataset.map);

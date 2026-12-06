@@ -974,3 +974,33 @@ button.hero-card:active { transform: scale(.985); }
 .hero-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: width .25s ease, background .25s ease; }
 .hero-dots button.on { width: 18px; background: var(--accent); }
 @media (max-width: 380px) { .hero-track { margin: -6px -12px -24px; padding: 6px 12px 24px; scroll-padding: 0 12px; } }
+
+/* ---------- Resumen emergente de una tarjeta (como el del próximo viaje en TripCTRL) ---------- */
+.task-pop {
+  max-width: 440px; max-height: calc(100dvh - 32px); overflow: hidden auto; gap: 10px;
+  padding: 0 0 16px !important; border-radius: 22px; border-bottom: 1px solid var(--line); animation: pop-in .22s ease;
+}
+.tp-hero { position: relative; flex: none; display: flex; align-items: flex-end; justify-content: space-between; height: 104px; padding: 0 18px 12px; overflow: visible; color: #fff;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, .22), transparent 55%), var(--grad-card); }
+.tp-emoji { position: relative; z-index: 1; display: grid; place-items: center; width: 74px; height: 74px; margin-bottom: -40px; border-radius: 22px; background: #fff; font-size: 42px; line-height: 1;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .22); animation: hc-bob 3s ease-in-out infinite; }
+:root[data-theme="dark"] .tp-emoji { background: #f2f2f7; box-shadow: 0 6px 18px rgba(0, 0, 0, .45), 0 0 0 3px rgba(255, 255, 255, .14); }
+.tp-count { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; text-align: right; }
+.tp-count small { font-size: 15px; font-weight: 600; opacity: .9; }
+.task-pop h2 { margin: 0; padding: 34px 18px 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
+.tp-facts { display: grid; gap: 9px; padding: 4px 18px; }
+.tp-facts > p { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 16px; line-height: 1.35; }
+.tp-facts > p > svg { flex: none; color: var(--accent); margin-top: 1px; }
+.tp-facts > p.warn, .tp-facts > p.warn > svg { color: var(--danger); }
+.tp-facts .prio-pill { vertical-align: 1px; }
+.tp-facts .muted { font-size: 14px; }
+.tp-link { padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 16px; font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+.tp-notes { margin: 0 18px !important; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+:root[data-ui="apple"][data-theme="light"] .tp-notes { background: #f2f2f7; }
+.tp-done { justify-content: center; margin: 4px 18px 0; color: var(--ok) !important; font-weight: 600; }
+.tp-actions { display: flex; justify-content: space-between; gap: 10px; margin: 0 18px; }
+.tp-actions .ghost-btn { flex: 0 0 auto; padding-inline: 20px; justify-content: center; }
+.tp-actions .done-btn { flex: 1; white-space: nowrap; justify-content: center; }
+:root[data-ui="apple"] .task-pop { border: 0; border-radius: 16px; }
+:root[data-ui="apple"][data-theme="light"] .task-pop { background: #fff; }
+@media (prefers-reduced-motion: reduce) { .tp-emoji { animation: none; } }
