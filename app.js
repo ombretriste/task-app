@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.14.0';
+const APP_VERSION = '0.15.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -312,12 +312,53 @@ function render() {
 
 // Resumen: tarjeta de color con la tarea más urgente, como la del próximo plan en BingAPP.
 // El color va con su prioridad (verde y fucsia cuando no queda nada); debajo, tres cifras.
+// Colores de las tarjetas según la prioridad ORIGINAL de la tarea; las vencidas tienen un tono propio
+// de su prioridad (granate, naranja tostado, verde azulado) para que se distingan de las que no lo están.
 const HERO = {
-  2: { emoji: '🔥', label: 'Lo más urgente', grad: 'linear-gradient(135deg, #ff7a6b, #ff2d55 55%, #c2185b)', glow: 'rgba(255, 45, 85, .32)' },
-  1: { emoji: '⚡', label: 'Lo siguiente', grad: 'linear-gradient(135deg, #ffbe4d, #ff8a00 55%, #f2542d)', glow: 'rgba(255, 138, 0, .30)' },
-  0: { emoji: '🌿', label: 'Lo siguiente', grad: 'linear-gradient(135deg, #6ee7a0, #22c55e 55%, #0f8a4f)', glow: 'rgba(34, 197, 94, .30)' },
+  2: { label: 'Lo más urgente', grad: 'linear-gradient(135deg, #ff7a6b, #ff2d55 55%, #c2185b)', glow: 'rgba(255, 45, 85, .32)' },
+  1: { label: 'Lo siguiente', grad: 'linear-gradient(135deg, #ffbe4d, #ff8a00 55%, #f2542d)', glow: 'rgba(255, 138, 0, .30)' },
+  0: { label: 'Lo siguiente', grad: 'linear-gradient(135deg, #6ee7a0, #22c55e 55%, #0f8a4f)', glow: 'rgba(34, 197, 94, .30)' },
+  late2: { label: 'Vencida', grad: 'linear-gradient(135deg, #e0245e, #9f1239 55%, #4c0519)', glow: 'rgba(159, 18, 57, .42)' },
+  late1: { label: 'Vencida', grad: 'linear-gradient(135deg, #f59e0b, #c2410c 55%, #7c2d12)', glow: 'rgba(194, 65, 12, .38)' },
+  late0: { label: 'Vencida', grad: 'linear-gradient(135deg, #2dd4bf, #0d9488 55%, #134e4a)', glow: 'rgba(13, 148, 136, .36)' },
   done: { emoji: '🎉', grad: 'linear-gradient(135deg, #f0abfc, #d946ef 55%, #86198f)', glow: 'rgba(192, 38, 211, .32)' },
 };
+// Icono de la tarjeta según lo que dice la tarea (palabras que empiezan así; gana la primera que encaje)
+const HERO_ICONS = [
+  [/\b(?:vuelo|avion|embarque|aeropuerto|maleta|hotel|viaje|tren|billete)/, '✈️'],
+  [/\b(?:pagar|pago|factura|ibi|impuesto|hacienda|renta|recibo|banco|transferencia|multa)/, '💶'],
+  [/\b(?:llamar|llamada|telefono|movil)/, '📞'],
+  [/\b(?:coche|itv|taller|gasolina|neumatico|aparcar|moto)/, '🚗'],
+  [/\b(?:medico|dentista|hospital|farmacia|receta|analisis|vacuna|cita medica|pediatra)/, '🩺'],
+  [/\b(?:cumple|regalo|aniversario|fiesta|boda)/, '🎁'],
+  [/\b(?:nino|nina|hijo|hija|colegio|guarderia|cole)/, '🎒'],
+  [/\b(?:devolver|paquete|envio|correos|amazon)/, '📦'],
+  [/\b(?:entradas|concierto|cine|teatro|museo|espectaculo)/, '🎟️'],
+  [/\b(?:comprar|compra|super|mercado)/, '🛒'],
+  [/\b(?:arreglar|reparar|fontaner|averia|electricista|lavadora|caldera)/, '🔧'],
+  [/\b(?:foto|album|camara)/, '📷'],
+  [/\b(?:limpiar|ordenar|trastero|mudanza|casa|piso)/, '🏠'],
+  [/\b(?:dni|pasaporte|carnet|nie|tarjeta sanitaria)/, '🪪'],
+  [/\b(?:renovar|papeles|firmar|contrato|documento|seguro|tramite|solicitud)/, '📝'],
+  [/\b(?:correo|email|mail|escribir|mensaje|whatsapp)/, '✉️'],
+  [/\b(?:reunion|informe|presentacion|entrevista|trabajo|oficina|cliente)/, '💼'],
+  [/\b(?:estudiar|examen|curso|clase|leer|libro)/, '📚'],
+  [/\b(?:perro|gato|veterinario|mascota)/, '🐾'],
+  [/\b(?:gimnasio|gym|deporte|correr|entrenar|partido)/, '🏃'],
+  [/\b(?:comida|cena|restaurante|reserva)/, '🍽️'],
+];
+// Si el texto no dice nada conocido, uno de su prioridad (no siempre el mismo: depende de la tarea)
+const HERO_FALLBACK = { 2: ['🔥', '🚨', '📌', '⏳'], 1: ['⚡', '⭐', '📍', '🔔'], 0: ['🌿', '🍃', '☕', '🌼'], late: ['⏰', '⌛', '🔔', '❗'] };
+function heroIcon(t, late) {
+  if (t.src === 'trip') return '✈️';
+  const text = String(t.title || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const hit = HERO_ICONS.find(([re]) => re.test(text));
+  if (hit) return hit[1];
+  const set = late ? HERO_FALLBACK.late : HERO_FALLBACK[t.prio];
+  let h = 0;
+  for (const ch of String(t.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return set[h % set.length];
+}
 const cap = (x) => (x ? x[0].toUpperCase() + x.slice(1) : x);
 
 function renderSummary() {
@@ -359,15 +400,15 @@ function renderSummary() {
     .map((c) => `<span class="hc-dot">${c.p.dot} ${c.n}</span>`).join('');
   const card = (t) => {
     const lvl = effLevel(t, today);
-    const h = HERO[lvl];
     const late = t.due && t.due < today;
+    const h = HERO[late ? `late${t.prio}` : t.prio];
     const when = t.due ? cap(dueText(t.due, today)) : 'Sin fecha límite';
     return `
       <button type="button" class="hero-card p${lvl}" data-edit="${t.id}" data-hero="${t.id}" style="--hero:${h.grad};--hero-glow:${h.glow}" aria-label="Abrir la tarea ${esc(t.title)}">
         <span class="hc-shine"></span>
-        <span class="hc-top"><span class="hc-pill">${icon('bell', 13, 2)} ${esc(late ? 'Vencida' : h.label)}</span>
+        <span class="hc-top"><span class="hc-pill">${icon('bell', 13, 2)} ${esc(h.label)}</span>
           <span class="hc-count"><b>${pending.length}</b><small>${esc(TT().things(pending.length))}</small></span></span>
-        <span class="hc-body"><span class="hc-emoji">${late && lvl < TOP ? '⏰' : h.emoji}</span>
+        <span class="hc-body"><span class="hc-emoji">${heroIcon(t, late)}</span>
           <span class="hc-text"><span class="hc-title">${esc(t.title)}</span>
             <span class="hc-when${late ? ' late' : ''}">${esc(when)}</span>
             ${t.loc?.name ? `<span class="hc-where">${icon('pin', 14)} ${esc(t.loc.name)}</span>` : ''}</span></span>
