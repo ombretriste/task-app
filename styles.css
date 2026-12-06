@@ -917,3 +917,44 @@ main > * {
 :root[data-ui="apple"] .opt-label { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--muted); }
 :root[data-ui="apple"] .install-steps li, :root[data-ui="apple"] .step-icon { border: 0; background: var(--surface-2); }
 @media (min-width: 700px) { :root[data-ui="apple"] .sheet { border-radius: 14px; } }
+
+/* ---------- Resumen: tarjeta de color con la tarea más urgente (como el próximo plan de BingAPP) ---------- */
+.summary { display: grid; gap: 12px; min-width: 0; }
+.hero-card {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 14px; width: 100%; min-width: 0;
+  padding: 16px 16px 14px; border: 0; border-radius: 22px; text-align: left; color: #fff;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, .22), transparent 55%), var(--hero);
+  box-shadow: 0 14px 34px var(--hero-glow);
+  animation: hc-in .5s cubic-bezier(.2, .8, .2, 1) both;
+}
+button.hero-card:active { transform: scale(.985); }
+.hc-shine { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .28) 45%, transparent 60%); transform: translateX(-100%); animation: hc-shine 5s 1.2s ease-in-out infinite; pointer-events: none; }
+.hc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.hc-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, .22); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.hc-count { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; text-align: right; }
+.hc-count b { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-size: 40px; font-weight: 700; letter-spacing: -0.02em; }
+.hc-count small { font-size: 13px; font-weight: 600; opacity: .9; margin-top: 3px; }
+.hc-body { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.hc-emoji { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 20px; background: rgba(255, 255, 255, .95); font-size: 36px; box-shadow: 0 6px 16px rgba(0, 0, 0, .15); animation: hc-bob 3s ease-in-out infinite; }
+.hc-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hc-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
+.is-done .hc-title { font-size: 20px; font-weight: 600; }
+.hc-when { font-size: 15px; font-weight: 600; opacity: .95; }
+.hc-when.late { display: inline-flex; align-self: flex-start; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .22); }
+.hc-where { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-foot { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .25); }
+.hc-tap { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; opacity: .95; }
+@keyframes hc-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@keyframes hc-shine { 0% { transform: translateX(-100%); } 30%, 100% { transform: translateX(100%); } }
+@keyframes hc-bob { 50% { transform: translateY(-3px) rotate(-4deg); } }
+.hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hs { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.hs span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs b { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-size: 26px; font-weight: 700; line-height: 1; }
+.hs.today b { color: var(--p1); }
+.hs.late b { color: var(--p2); }
+:root[data-ui="apple"] .hs { border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: var(--radius); }
+.summary .notif-cta { margin-top: 0; }
+:root[data-ui="omt"] .summary .notif-cta { background: var(--surface); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+@media (max-width: 380px) { .hc-title { font-size: 20px; } .hc-count b { font-size: 34px; } }
+@media (prefers-reduced-motion: reduce) { .hero-card, .hc-shine, .hc-emoji { animation: none !important; } }

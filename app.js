@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.12.0';
+const APP_VERSION = '0.13.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -310,35 +310,62 @@ function render() {
   renderList();
 }
 
+// Resumen: tarjeta de color con la tarea más urgente, como la del próximo plan en BingAPP.
+// El color va con su prioridad (verde y fucsia cuando no queda nada); debajo, tres cifras.
+const HERO = {
+  2: { emoji: '🔥', label: 'Lo más urgente', grad: 'linear-gradient(135deg, #ff7a6b, #ff2d55 55%, #c2185b)', glow: 'rgba(255, 45, 85, .32)' },
+  1: { emoji: '⚡', label: 'Lo siguiente', grad: 'linear-gradient(135deg, #ffbe4d, #ff8a00 55%, #f2542d)', glow: 'rgba(255, 138, 0, .30)' },
+  0: { emoji: '🌿', label: 'Lo siguiente', grad: 'linear-gradient(135deg, #6ee7a0, #22c55e 55%, #0f8a4f)', glow: 'rgba(34, 197, 94, .30)' },
+  done: { emoji: '🎉', grad: 'linear-gradient(135deg, #f0abfc, #d946ef 55%, #86198f)', glow: 'rgba(192, 38, 211, .32)' },
+};
+const cap = (x) => (x ? x[0].toUpperCase() + x.slice(1) : x);
+
 function renderSummary() {
   const el = $('summary');
+  el.className = 'summary'; // sin el aspecto de tarjeta: la tarjeta es la de color
   const pending = pendingTasks();
   const today = todayISO();
   const late = pending.filter((t) => t.due && t.due < today).length;
   const forToday = pending.filter((t) => t.due === today).length;
+  const week = pending.filter((t) => t.due && t.due > today && daysBetween(today, t.due) <= 7).length;
   const notifOff = !data.settings.on || !('Notification' in window) || Notification.permission !== 'granted';
   const cta = notifOff
     ? `<button type="button" class="notif-cta" data-notif>${icon('bell', 20)}<span>${TT().cta}</span></button>`
     : '';
+  const stats = `
+    <div class="hero-stats">
+      <div class="hs${forToday ? ' today' : ''}"><span>Para hoy</span><b>${forToday}</b></div>
+      <div class="hs${late ? ' late' : ''}"><span>Vencidas</span><b>${late}</b></div>
+      <div class="hs"><span>Esta semana</span><b>${week}</b></div>
+    </div>`;
   if (!pending.length) {
-    el.innerHTML = `
-      <p class="label">Pendientes</p>
-      <div class="big-stat"><span class="big-ok">${icon('check', 28, 1.6)}</span>
-        <span class="big-label">${data.tasks.length ? TT().allDone : TT().noTasks}</span></div>
-      ${cta}`;
+    const h = HERO.done;
+    el.innerHTML = `${cta}
+      <div class="hero-card is-done" style="--hero:${h.grad};--hero-glow:${h.glow}">
+        <span class="hc-shine"></span>
+        <span class="hc-body"><span class="hc-emoji">${data.tasks.length ? h.emoji : '📝'}</span>
+          <span class="hc-text"><span class="hc-title">${data.tasks.length ? TT().allDone : TT().noTasks}</span></span></span>
+      </div>`;
     return;
   }
-  const counts = PRIOS.map((p) => ({ p, n: pending.filter((t) => t.prio === p.lvl).length })).filter((c) => c.n);
-  const extra = [late && `<b>${plural(late, 'vencida', 'vencidas')}</b>`, forToday && plural(forToday, 'para hoy', 'para hoy')].filter(Boolean).join(' · ');
-  el.innerHTML = `
-    <p class="label">Pendientes</p>
-    <div class="big-stat">
-      <span class="big-number">${pending.length}</span>
-      <span class="big-label">${TT().things(pending.length)}${extra ? `<br>${extra}` : ''}</span>
-    </div>
-    <div class="prio-bar" aria-hidden="true">${counts.map((c) => `<i class="p${c.p.lvl}" style="flex:${c.n}"></i>`).join('')}</div>
-    <div class="prio-legend">${counts.map((c) => `<span class="p${c.p.lvl}">${c.n} · ${esc(prioName(c.p.lvl, TT()))}</span>`).join('')}</div>
-    ${cta}`;
+  const top = pending[0];
+  const lvl = effLevel(top, today);
+  const h = HERO[lvl];
+  const when = top.due ? cap(dueText(top.due, today)) : 'Sin fecha límite';
+  const dots = PRIOS.map((p) => ({ p, n: pending.filter((t) => t.prio === p.lvl).length })).filter((c) => c.n)
+    .map((c) => `<span class="hc-dot">${c.p.dot} ${c.n}</span>`).join('');
+  el.innerHTML = `${cta}
+    <button type="button" class="hero-card p${lvl}" data-edit="${top.id}" style="--hero:${h.grad};--hero-glow:${h.glow}" aria-label="Abrir la tarea más urgente">
+      <span class="hc-shine"></span>
+      <span class="hc-top"><span class="hc-pill">${icon('bell', 13, 2)} ${esc(h.label)}</span>
+        <span class="hc-count"><b>${pending.length}</b><small>${esc(TT().things(pending.length))}</small></span></span>
+      <span class="hc-body"><span class="hc-emoji">${h.emoji}</span>
+        <span class="hc-text"><span class="hc-title">${esc(top.title)}</span>
+          <span class="hc-when${top.due && top.due < today ? ' late' : ''}">${esc(when)}</span>
+          ${top.loc?.name ? `<span class="hc-where">${icon('pin', 14)} ${esc(top.loc.name)}</span>` : ''}</span></span>
+      <span class="hc-foot">${dots}<span class="hc-tap">Ver tarea ${icon('next', 14, 2)}</span></span>
+    </button>
+    ${stats}`;
 }
 
 function taskCard(t) {
