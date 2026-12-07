@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.16.1';
+const APP_VERSION = '0.17.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -14,6 +14,8 @@ const INSTALL_HINT_KEY = 'taskctrl:installHint';
 const SYNC_KEY = 'taskctrl:sync';
 const TRIP_LINK_KEY = 'taskctrl:tripLink';
 const TRIP_APP_URL = 'https://trip-app-vfeg.vercel.app/';
+const DOC_LINK_KEY = 'taskctrl:docLink';
+const DOC_APP_URL = 'https://doc-app-lovat.vercel.app/'; // «?open=id» abre la ficha de esa partida
 const KEEP_DONE_DAYS = 30; // las tareas hechas se borran solas pasado un mes
 const KEEP_DELETED_DAYS = 90; // cuánto se recuerda un borrado (para que la nube no lo resucite)
 
@@ -217,9 +219,10 @@ function cleanData(d) {
       loc: cleanLoc(t.loc),
       url: cleanUrl(t.url),
       repeat: !!t.repeat,
-      // Tareas creadas desde TripCTRL: origen, nombre del viaje y cómo se generaron
-      src: t.src === 'trip' ? 'trip' : '',
+      // Tareas creadas desde TripCTRL o DocCTRL: origen, nombre del viaje, partida de DocCTRL y cómo se generaron
+      src: t.src === 'trip' || t.src === 'doc' ? t.src : '',
       trip: String(t.trip || ''),
+      doc: String(t.doc || ''),
       gen: String(t.gen || ''),
       lead: LEAD_OPTIONS.includes(Number(t.lead)) ? Number(t.lead) : DEFAULT_LEAD,
       done: !!t.done,
@@ -351,6 +354,7 @@ const HERO_ICONS = [
 const HERO_FALLBACK = { 2: ['🔥', '🚨', '📌', '⏳'], 1: ['⚡', '⭐', '📍', '🔔'], 0: ['🌿', '🍃', '☕', '🌼'], late: ['⏰', '⌛', '🔔', '❗'] };
 function heroIcon(t, late) {
   if (t.src === 'trip') return '✈️';
+  if (t.src === 'doc') return '🪪';
   const text = String(t.title || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const hit = HERO_ICONS.find(([re]) => re.test(text));
   if (hit) return hit[1];
@@ -458,6 +462,7 @@ function taskCard(t) {
     due && `<span class="due ${t.done ? '' : due.cls}">${icon('calendar', 13)}${esc(due.text)}</span>`,
     t.repeat && `<span class="due">${icon('repeat', 13)}Cada año</span>`,
     t.src === 'trip' && `<span class="due">${icon('plane', 13)}${esc(t.trip || 'TripCTRL')}</span>`,
+    t.src === 'doc' && `<span class="due">${icon('link', 13)}DocCTRL</span>`,
     t.loc && `<span class="due link-chip" data-map="${t.id}">${icon('pin', 13)}${esc(t.loc.name || 'Ubicación')}</span>`,
     t.url && `<span class="due link-chip" data-url="${t.id}">${icon('link', 13)}${esc(urlHost(t.url))}</span>`,
     t.notes && `<span class="note-dot">${icon('note', 13)} ${esc(t.notes.split('\n')[0])}</span>`,
@@ -665,6 +670,7 @@ function openTaskSummary(id) {
         ${t.loc ? `<p>${icon('pin', 18)}<button type="button" class="tp-link" data-pop-map>${esc(t.loc.name || 'Ver en Mapas')}</button></p>` : ''}
         ${t.url ? `<p>${icon('link', 18)}<button type="button" class="tp-link" data-pop-url>${esc(urlHost(t.url))}</button></p>` : ''}
         ${t.src === 'trip' ? `<p>${icon('plane', 18)}<span>Del viaje «${esc(t.trip || 'TripCTRL')}»</span></p>` : ''}
+        ${t.src === 'doc' ? `<p>${icon('link', 18)}<button type="button" class="tp-link" data-pop-doc>Abrir en DocCTRL</button></p>` : ''}
       </div>
       ${t.notes ? `<p class="tp-notes">${esc(t.notes)}</p>` : ''}
       <button class="ghost-btn tp-done" type="button" data-pop-done>${icon('check', 18, 2)} ${t.repeat && t.due ? 'Hecha (vuelve el año que viene)' : 'Marcar como hecha'}</button>
@@ -676,6 +682,7 @@ function openTaskSummary(id) {
     if (e.target.closest('[data-full]')) return openEditor(t.id);
     if (e.target.closest('[data-pop-map]')) return void window.open(mapsHref(t.loc), '_blank', 'noopener');
     if (e.target.closest('[data-pop-url]')) return void window.open(t.url, '_blank', 'noopener');
+    if (e.target.closest('[data-pop-doc]')) return void window.open(`${DOC_APP_URL}${t.doc ? `?open=${encodeURIComponent(t.doc)}` : ''}`, '_blank', 'noopener');
     if (e.target.closest('[data-pop-done]')) { closeSheet(); toggleDone(t.id); }
   });
 }
@@ -1315,13 +1322,15 @@ let tripLink = load(TRIP_LINK_KEY, null); // { username, user, auth, key, at }
 let tripError = '';
 let tripBusy = false;
 
-async function deriveTripAccount(username, password) {
+// Claves de la cuenta de otra app (sus sales: «tripctrl-…», «docctrl-…»), derivadas aquí con su contraseña
+async function derivePeerAccount(app, username, password) {
   const u = username.trim().toLowerCase();
   const base = await crypto.subtle.importKey('raw', utf8.encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = (salt) => crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf8.encode(salt), iterations: PBKDF2_ITERATIONS }, base, 256);
-  const [auth, key] = await Promise.all([bits(`tripctrl-auth:${u}`), bits(`tripctrl-enc:${u}`)]);
-  return { username: u, user: await sha256hex(`tripctrl-user:${u}`), auth: hex(auth), key: toB64(key) };
+  const [auth, key] = await Promise.all([bits(`${app}-auth:${u}`), bits(`${app}-enc:${u}`)]);
+  return { username: u, user: await sha256hex(`${app}-user:${u}`), auth: hex(auth), key: toB64(key) };
 }
+const deriveTripAccount = (username, password) => derivePeerAccount('tripctrl', username, password);
 const tripErrorText = (err) => ({
   'peer-missing': 'No se encuentra tu cuenta de TripCTRL en la nube. Comprueba que el usuario es el mismo y que las dos apps usan la misma base de datos en Vercel.',
   'peer-auth': 'La contraseña de TripCTRL no es correcta.',
@@ -1488,6 +1497,197 @@ function openTripSheet() {
   });
 }
 
+// ---------- Vínculo con DocCTRL ----------
+// Igual que con TripCTRL: TaskCTRL lee las partidas de DocCTRL (con la nube activada en las dos apps y el
+// mismo usuario; su contraseña se pide una vez y no se guarda) y crea sola una tarea por cada documento,
+// recibo o seguro que venza: «Renovar DNI · Jon» desde el día en que toca avisar (la antelación de cada
+// partida en DocCTRL: 90 días el DNI, 3 los recibos…). Solo se crean las que empiezan en los próximos
+// DOC_HORIZON_DAYS días, para no llenar la lista. Llevan `src: 'doc'`, `doc` (id de la partida, para
+// abrirla en DocCTRL) y `gen`; el id incluye la fecha, así que al renovar o en el siguiente recibo sale
+// una tarea nueva. Si cambia la fecha se actualiza, si desaparece se quita y si la borras no vuelve.
+
+const DOC_HORIZON_DAYS = 60;
+// Tipos de DocCTRL: nombre, antelación por defecto (null = la general de DocCTRL), verbo de la tarea y
+// el campo que da nombre a la partida (como en DocCTRL). La fecha que vence es siempre el campo `exp`.
+const DOC_TYPES = {
+  dni: ['DNI', 90, 'Renovar'], passport: ['Pasaporte', 90, 'Renovar'], license: ['Carnet de conducir', 90, 'Renovar'],
+  nie: ['NIE / TIE', 90, 'Renovar'], tse: ['Tarjeta sanitaria europea', 30, 'Renovar'], vehicle: ['Vehículo', 30, 'Pasar la ITV'],
+  carins: ['Seguro del vehículo', 30, 'Revisar la renovación'], cartax: ['Impuesto de circulación', 15, 'Pagar'],
+  homeins: ['Seguro de hogar', 30, 'Revisar la renovación'], rent: ['Alquiler o hipoteca', null, 'Revisar'],
+  boiler: ['Revisión de caldera o gas', 30, 'Pedir la revisión'], medins: ['Seguro médico', 30, 'Revisar la renovación'],
+  lifeins: ['Seguro de vida', 30, 'Revisar la renovación'], receipt: ['Recibo', 3, 'Pago', 'concept'],
+  card: ['Tarjeta bancaria', 30, 'Renovar'], warranty: ['Garantía', 30, 'Fin de la garantía', 'product'],
+  subscription: ['Suscripción', 7, 'Renovación', 'service'], pet: ['Mascota', 15, 'Vacuna', 'petname'],
+  membership: ['Carnet de socio', 15, 'Renovar', 'entity'], generic: ['Documento', null, 'Vence'],
+};
+// Siguiente fecha de algo que se repite cada `rep` meses (31 de enero + 1 mes = 28/29 de febrero)
+function nextRepeat(iso, rep, from) {
+  const [y, m, d] = iso.split('-').map(Number);
+  for (let n = 0; n < 2400; n++) {
+    const first = new Date(Date.UTC(y, m - 1 + n * rep, 1));
+    const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+    const out = `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+    if (out >= from) return out;
+  }
+  return iso;
+}
+
+let docLink = load(DOC_LINK_KEY, null); // { username, user, auth, key, at, docs }
+let docError = '';
+let docBusy = false;
+const docErrorText = (err) => ({
+  'peer-missing': 'No se encuentra tu cuenta de DocCTRL en la nube. Comprueba que el usuario es el mismo y que las dos apps usan la misma base de datos en Vercel.',
+  'peer-auth': 'La contraseña de DocCTRL no es correcta.',
+  'too-many': 'Demasiados intentos. Espera 15 minutos.',
+}[err.message] || syncErrorText(err));
+
+// Qué tareas salen de las partidas de DocCTRL (con su fecha de vencimiento y avisos activados)
+function docTaskList(doc) {
+  const today = todayISO();
+  const people = new Map((doc.people || []).map((p) => [p.id, p.name]));
+  const multi = (doc.people || []).length > 1;
+  const out = [];
+  for (const it of doc.items || []) {
+    const ty = DOC_TYPES[it?.type];
+    const base = it?.f?.exp;
+    if (!ty || !/^\d{4}-\d{2}-\d{2}$/.test(base || '') || it.lead === 'off') continue;
+    const rep = Number(it.f.rep) || 0;
+    const date = rep ? nextRepeat(base, rep, today) : base;
+    if (!rep && date < addDaysToISO(today, -365)) continue; // vencido hace más de un año: ya no es un aviso
+    const lead = Number.isFinite(it.lead) ? it.lead : ty[1] ?? (Number(doc.warnDays) || 60);
+    const start = addDaysToISO(date, -lead);
+    if (start > addDaysToISO(today, DOC_HORIZON_DAYS)) continue;
+    const name = it.label || (ty[3] && it.f[ty[3]]) || ty[0];
+    const who = it.person ? people.get(it.person) || '' : 'Común';
+    const charge = ty[2] === 'Pago';
+    const price = it.f.price ? ` (${it.f.price} €)` : '';
+    const late = date < today;
+    out.push({
+      id: `doc-${it.id}-${date}`,
+      title: `${ty[2]}: ${name}${charge ? price : ''}${multi || !it.person ? ` · ${who}` : ''}`,
+      due: start < today ? today : start,
+      prio: late ? 1 : 0,
+      notes: `${late ? 'Venció' : charge ? 'Se carga' : 'Vence'} el ${fmtISO(date)}${name !== ty[0] ? ` · ${ty[0]}` : ''}. Desde DocCTRL.`,
+      doc: it.id,
+    });
+  }
+  return out;
+}
+
+// Junta las tareas de DocCTRL con las de aquí. Devuelve si ha cambiado algo.
+function applyDocTasks(doc) {
+  const want = docTaskList(doc);
+  const wantIds = new Set(want.map((w) => w.id));
+  let changed = false;
+  for (const w of want) {
+    if (data.deleted[w.id]) continue; // la borraste a mano: no vuelve
+    const gen = JSON.stringify([w.title, w.due, w.prio, w.notes]);
+    const t = data.tasks.find((x) => x.id === w.id);
+    if (!t) {
+      data.tasks.push({ id: w.id, title: w.title, prio: w.prio, due: w.due, notes: w.notes, repeat: false, lead: DEFAULT_LEAD,
+        done: false, doneAt: 0, created: Date.now(), src: 'doc', doc: w.doc, gen });
+      changed = true;
+    } else if (t.gen !== gen) {
+      if (t.due !== w.due) { t.done = false; t.doneAt = 0; }
+      Object.assign(t, { title: w.title, prio: w.prio, due: w.due, notes: w.notes, doc: w.doc, gen });
+      changed = true;
+    }
+  }
+  // Partidas borradas, renovadas (otra fecha) o sin avisos: fuera sus tareas pendientes (las hechas se quedan)
+  const before = data.tasks.length;
+  data.tasks = data.tasks.filter((t) => t.src !== 'doc' || t.done || wantIds.has(t.id));
+  if (data.tasks.length !== before) changed = true;
+  if (changed) { persist(); render(); }
+  return changed;
+}
+
+async function refreshDocs({ interactive = false } = {}) {
+  if (!sync || !docLink || docBusy) return false;
+  docBusy = true;
+  try {
+    const out = await syncCall('peer-pull', { peer: { app: 'doc', user: docLink.user, auth: docLink.auth } });
+    const doc = out.blob ? await decryptData(out.blob, docLink) : { items: [] };
+    applyDocTasks(doc);
+    docLink.at = Date.now();
+    docLink.docs = (doc.items || []).filter((it) => it?.f?.exp).length;
+    save(DOC_LINK_KEY, docLink);
+    docError = '';
+    return true;
+  } catch (err) {
+    console.warn(err);
+    docError = docErrorText(err);
+    if (interactive) toast(docError);
+    return false;
+  } finally {
+    docBusy = false;
+  }
+}
+
+function openDocSheet() {
+  const sheet = openSheet('tall', 'Vincular con DocCTRL');
+  const draw = () => {
+    const head = `
+      <div class="sheet-head">
+        <h2 class="sheet-title">Vincular con DocCTRL</h2>
+        <button type="button" class="icon-btn sm" data-close aria-label="Cerrar">${icon('close', 18)}</button>
+      </div>
+      <p class="muted small">TaskCTRL lee tus documentos de DocCTRL y crea sola una tarea cuando se acerca su fecha: renovar el DNI o el pasaporte, pasar la ITV, revisar la renovación de los seguros, los próximos recibos… Empiezan el día en que toca avisar según la antelación de cada partida en DocCTRL (90 días el DNI, 30 los seguros, 3 los recibos…).</p>`;
+    if (!sync) {
+      sheet.innerHTML = `${head}
+        <p class="muted small">Primero activa la <b>sincronización en la nube</b> aquí, con el mismo usuario que usas en DocCTRL.</p>
+        <div class="body-actions"><button class="done-btn" type="button" data-go-sync>${icon('cloud', 17)} Ir a la nube</button></div>`;
+      return;
+    }
+    const n = data.tasks.filter((t) => t.src === 'doc' && !t.done).length;
+    sheet.innerHTML = `${head}
+      ${docLink ? `
+        <div class="notif-status ${docError ? 'bad' : 'ok'}">${icon('link', 22)}<span><b>Vinculado como ${esc(docLink.username)}</b><small>${esc(docError || (docLink.at ? `${plural(docLink.docs || 0, 'partida con fecha', 'partidas con fecha')} · ${plural(n, 'tarea pendiente', 'tareas pendientes')} · actualizado ${new Date(docLink.at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}` : 'Pendiente'))}</small></span></div>
+        <p class="muted small">Se actualiza al abrir la app. Solo aparecen las tareas que empiezan en los próximos ${DOC_HORIZON_DAYS} días. Si cambias una fecha en DocCTRL, su tarea cambia; si renuevas un documento, sale la del siguiente vencimiento. Puedes editar o borrar estas tareas como cualquier otra: las que borres no vuelven.</p>
+        <div class="row-btns">
+          <button class="done-btn" type="button" data-now>${icon('refresh', 17)} Actualizar ahora</button>
+          <a class="ghost-btn" href="${DOC_APP_URL}" target="_blank" rel="noopener">${icon('link', 17)} Abrir DocCTRL</a>
+          <button class="ghost-btn danger" type="button" data-off>Desvincular</button>
+        </div>` : `
+        <p class="muted small">Se usará la cuenta de la nube <b>${esc(sync.username)}</b>: introduce la contraseña de DocCTRL de ese mismo usuario. No se guarda: solo sirve para derivar aquí la clave que descifra tus documentos.</p>
+        <label class="fld"><span>Contraseña de DocCTRL</span><input id="l-pass" type="password" autocomplete="current-password" maxlength="128" /></label>
+        <p class="form-error" id="l-err" role="alert"></p>
+        <div class="body-actions"><button class="done-btn" type="button" data-go>Vincular</button></div>`}`;
+    sheet.querySelector('#l-pass')?.focus();
+  };
+  draw();
+  sheet.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-close]')) return closeSheet();
+    if (e.target.closest('[data-go-sync]')) return openSyncSheet();
+    if (e.target.closest('[data-now]')) { await refreshDocs({ interactive: true }); return draw(); }
+    if (e.target.closest('[data-off]')) {
+      if (!confirm('¿Desvincular de DocCTRL? Las tareas ya creadas se quedan, pero dejarán de actualizarse con tus documentos.')) return;
+      docLink = null;
+      docError = '';
+      try { localStorage.removeItem(DOC_LINK_KEY); } catch (_) {}
+      draw();
+      return toast('Desvinculado de DocCTRL');
+    }
+    const go = e.target.closest('[data-go]');
+    if (go) {
+      const pass = sheet.querySelector('#l-pass').value;
+      if (!pass) return void (sheet.querySelector('#l-err').textContent = 'Introduce la contraseña.');
+      go.disabled = true;
+      go.textContent = 'Un momento…';
+      docLink = await derivePeerAccount('docctrl', sync.username, pass);
+      if (await refreshDocs()) {
+        const n = data.tasks.filter((t) => t.src === 'doc' && !t.done).length;
+        toast(n ? `Vinculado: ${plural(n, 'tarea creada', 'tareas creadas')} de tus documentos` : 'Vinculado con DocCTRL');
+        draw();
+      } else {
+        const msg = docError;
+        docLink = load(DOC_LINK_KEY, null);
+        draw();
+        sheet.querySelector('#l-err').textContent = msg;
+      }
+    }
+  });
+}
+
 // ---------- Tono del lenguaje (menú ⋯) ----------
 
 function openToneSheet() {
@@ -1575,6 +1775,7 @@ const MENU = [
   { label: 'Avisos', icon: 'bell', run: () => openNotifSheet() },
   { label: 'Sincronización en la nube', icon: 'cloud', run: () => openSyncSheet() },
   { label: 'Vincular con TripCTRL', icon: 'plane', run: () => openTripSheet() },
+  { label: 'Vincular con DocCTRL', icon: 'link', run: () => openDocSheet() },
   { label: 'Tono del lenguaje', icon: 'chat', run: () => openToneSheet() },
   { label: 'Opciones de visualización', icon: 'palette', run: () => openDisplaySheet() },
   { label: 'Exportar copia', icon: 'download', run: () => exportBackup() },
@@ -1836,7 +2037,7 @@ render();
 // La fecha cambia a medianoche y con la app en segundo plano: se repinta al volver
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  adoptIDBState().then(() => { render(); syncNow().then(() => refreshTrips()); });
+  adoptIDBState().then(() => { render(); syncNow().then(() => { refreshTrips(); refreshDocs(); }); });
   refreshSchedule();
 });
 
@@ -1848,7 +2049,7 @@ if ('serviceWorker' in navigator) {
 (async () => {
   try { meta = (await kvGet('meta')) || {}; } catch (_) { meta = {}; }
   await adoptIDBState();
-  syncNow().then(() => refreshTrips());
+  syncNow().then(() => { refreshTrips(); refreshDocs(); });
   // Si el permiso sigue concedido, renueva la suscripción y las horas de los próximos días
   if (data.settings.on && canPush() && Notification.permission === 'granted') {
     if (meta.subscribed) refreshSchedule();

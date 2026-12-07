@@ -5,7 +5,8 @@
 //   POST /api/sync { action: 'register', user, auth, invite }  -> crea la cuenta (requiere la clave de registro)
 //   POST /api/sync { action: 'pull', user, auth }              -> { rev, blob, at }
 //   POST /api/sync { action: 'push', user, auth, blob, baseRev } -> { rev } | 409 { rev }
-//   POST /api/sync { action: 'peer-pull', user, auth, peer: { user, auth } } -> datos cifrados de TripCTRL
+//   POST /api/sync { action: 'peer-pull', user, auth, peer: { app?, user, auth } } -> datos cifrados de TripCTRL
+//        (app 'trip', por defecto) o de DocCTRL (app 'doc')
 //
 // `user` = SHA-256 del nombre de usuario y `auth` = clave derivada de la contraseña (PBKDF2),
 // ambos calculados en el dispositivo. El servidor solo guarda el SHA-256 de `auth`.
@@ -138,15 +139,17 @@ module.exports = async (req, res) => {
       return res.status(200).json({ rev });
     }
 
-    // ----- Vínculo con TripCTRL: leer sus viajes (cifrados) desde esta app -----
-    // Requiere estar identificado en esta app y además las credenciales de la cuenta de TripCTRL
-    // (derivadas en el dispositivo con el mismo usuario y su contraseña). Las dos apps deben usar la
-    // misma base de datos Upstash; sus claves no se mezclan («trip:» / «tsk:»).
+    // ----- Vínculos con TripCTRL y DocCTRL: leer sus datos (cifrados) desde esta app -----
+    // Requiere estar identificado en esta app y además las credenciales de la cuenta de la otra app
+    // (derivadas en el dispositivo con el mismo usuario y su contraseña). Las apps deben usar la misma
+    // base de datos Upstash; sus claves no se mezclan («trip:» / «doc:» / «tsk:»).
     if (action === 'peer-pull') {
       const peer = body.peer || {};
       if (!HEX64.test(peer.user || '') || !HEX64.test(peer.auth || '')) return res.status(400).json({ error: 'bad-request' });
-      const pKey = `trip:acct:${peer.user}`;
-      const pFail = `trip:fail:${peer.user}`;
+      const pre = { trip: 'trip', doc: 'doc' }[peer.app || 'trip'];
+      if (!pre) return res.status(400).json({ error: 'bad-request' });
+      const pKey = `${pre}:acct:${peer.user}`;
+      const pFail = `${pre}:fail:${peer.user}`;
       if ((Number(await redis('GET', pFail)) || 0) >= MAX_FAILS) return res.status(429).json({ error: 'too-many' });
       const pv = await redis('HGET', pKey, 'verifier');
       if (!pv) return res.status(404).json({ error: 'peer-missing' });

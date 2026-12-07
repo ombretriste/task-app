@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **0.16.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
+Versión **0.17.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
 
 App web instalable (PWA) para apuntar tareas pendientes con fecha límite y prioridad, ordenadas por prioridad, con un tic de «hecha» y avisos que se repiten más a menudo cuanto más urgente es la tarea.
 
@@ -84,3 +84,8 @@ python3 -m http.server 8000
 ```
 
 Al cambiar archivos, sube `APP_VERSION` en `app.js`, la línea de versión de este README y la versión de `CACHE` en `sw.js`.
+
+## Vínculo con DocCTRL (desde la 0.17.0)
+
+Como el de TripCTRL (menú ⋯ → Vincular con DocCTRL): con la nube activada en las dos apps y el mismo usuario, se pide una vez la contraseña de DocCTRL para derivar aquí sus claves (sales `docctrl-…`, `taskctrl:docLink`); `api/sync.js` → `peer-pull` con `peer.app: 'doc'` lee la cuenta `doc:acct:` (cifrada) de la misma base de datos Upstash. Por cada partida con fecha (`f.exp`, con su repetición `f.rep`) y avisos activados se crea una tarea («Renovar: DNI · Jon», «Pago: Comunidad (85 €)», «Pasar la ITV: …») que empieza el día en que toca avisar según la antelación de DocCTRL (la de la partida, la de su tipo — `DOC_TYPES` — o la general), solo si empieza en los próximos 60 días; prioridad baja (media si ya venció). Llevan `src: 'doc'`, `doc` (id de la partida: «Abrir en DocCTRL» en su resumen) y `gen`; el id incluye la fecha, así que al renovar o en el siguiente recibo sale una tarea nueva. Se actualiza al abrir la app; las borradas no vuelven.
+
