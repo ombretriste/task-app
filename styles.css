@@ -802,6 +802,8 @@ main > * {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--fade-b, 100000px) - 44px), transparent calc(var(--fade-b, 100000px) + 2px));
   mask-image: linear-gradient(to bottom, #000 calc(var(--fade-b, 100000px) - 44px), transparent calc(var(--fade-b, 100000px) + 2px));
 }
+/* El resumen va arriba y nunca llega al botón: sin máscara, que recorta (border-box) la sombra de las tarjetas y dejaba un cuadro difuminado con esquinas rectas */
+main > .summary { -webkit-mask-image: none; mask-image: none; }
 
 /* Hoja de Información (menú ⋯) */
 .info-sheet { border-radius: 22px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 400px; text-align: center; }
@@ -957,8 +959,8 @@ button.hero-card:active { transform: scale(.985); }
 .hero-track {
   display: flex; gap: 0; overflow-x: auto; overflow-y: visible; scroll-snap-type: x mandatory; scrollbar-width: none;
   overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
-  /* hueco para la sombra de color de las tarjetas sin que el carrusel la corte */
-  margin: -6px -16px -24px; padding: 6px 16px 24px; scroll-padding: 0 16px;
+  /* hueco para la sombra de color de las tarjetas (0 14px 34px: llega a 48px por abajo) sin que el carrusel la corte en recto */
+  margin: -14px -16px -50px; padding: 14px 16px 50px; scroll-padding: 0 16px;
 }
 .hero-track::-webkit-scrollbar { display: none; }
 .hero-track > .hero-card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
@@ -966,7 +968,7 @@ button.hero-card:active { transform: scale(.985); }
 .hero-dots { display: flex; justify-content: center; gap: 6px; margin-top: -2px; }
 .hero-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: width .25s ease, background .25s ease; }
 .hero-dots button.on { width: 18px; background: var(--accent); }
-@media (max-width: 380px) { .hero-track { margin: -6px -12px -24px; padding: 6px 12px 24px; scroll-padding: 0 12px; } }
+@media (max-width: 380px) { .hero-track { margin: -14px -12px -50px; padding: 14px 12px 50px; scroll-padding: 0 12px; } }
 
 /* ---------- Resumen emergente de una tarjeta (como el del próximo viaje en TripCTRL) ---------- */
 .task-pop {
