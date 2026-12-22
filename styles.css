@@ -999,3 +999,16 @@ button.hero-card:active { transform: scale(.985); }
 :root[data-ui="apple"] .task-pop { border: 0; border-radius: 16px; }
 :root[data-ui="apple"][data-theme="light"] .task-pop { background: #fff; }
 @media (prefers-reduced-motion: reduce) { .tp-emoji { animation: none; } }
+
+/* ---------- Menú ⋯ por bloques (0.18.0, como UnderCTRL 2.14) ---------- */
+.menu { overflow-y: auto; overscroll-behavior: contain; }
+.menu-group > span { flex: 1; text-align: left; }
+.menu-chev { display: grid; margin-left: 10px; font-style: normal; transition: transform .22s; }
+.menu-item .menu-chev svg { color: var(--muted); }
+.menu-group[aria-expanded="true"] .menu-chev { transform: rotate(90deg); }
+.menu-group[aria-expanded="true"] > span { font-weight: 600; }
+.menu-sub { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .22s ease, visibility .22s; }
+.menu-sub > div { min-height: 0; overflow: hidden; }
+.menu-group[aria-expanded="true"] + .menu-sub { grid-template-rows: 1fr; visibility: visible; }
+.menu-sub .menu-item { padding: 10px 12px 10px 44px; font-size: 15px; text-align: left; }
+@media (prefers-reduced-motion: reduce) { .menu-sub, .menu-chev { transition: none; } }

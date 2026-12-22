@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.17.1';
+const APP_VERSION = '0.18.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -41,6 +41,7 @@ const ICONS = {
   chat: '<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z"/><path d="M8 10h8M8 13h5"/>',
   plane: '<path d="M10.5 13.5L4 11l1.5-1.5 7 .5 4-4c.8-.8 2.2-.8 3 0s.8 2.2 0 3l-4 4 .5 7L14.5 21 12 14.5"/><path d="M7 17l-2 2"/>',
   pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.28-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   paste: '<rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3.5h5v1"/><path d="M9 11h6M9 14.5h4"/>',
   logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
@@ -1234,7 +1235,7 @@ function openSyncSheet() {
     sheet.innerHTML = `${head}
       <div class="notif-status ${syncError ? 'bad' : 'ok'}">${icon('cloud', 22)}<span><b>Conectado como ${esc(sync.username)}</b><small class="s-status">${esc(syncStatusText())}</small></span></div>
       <p class="muted small">Tus tareas se cifran en este dispositivo antes de subirse. Entra con el mismo usuario y contraseña en tu otro móvil, tablet u ordenador para tenerlas también allí. Si cambias algo en dos sitios a la vez, se juntan los cambios: no se pierde nada.</p>
-      <p class="muted small">Los avisos se activan en cada dispositivo por separado (⋯ → Avisos), por si no quieres que suenen en todos.</p>
+      <p class="muted small">Los avisos se activan en cada dispositivo por separado (⋯ › Ajustes › Avisos), por si no quieres que suenen en todos.</p>
       <div class="row-btns">
         <button type="button" class="done-btn" data-now>${icon('refresh', 17)} Sincronizar ahora</button>
         <button type="button" class="ghost-btn danger" data-logout>${icon('logout', 17)} Desconectar</button>
@@ -1771,31 +1772,57 @@ if (DONATE_URL) {
 
 // ---------- Menú ⋯ ----------
 
+// Por temas, como en UnderCTRL 2.14: cada bloque (con `items`) despliega sus opciones debajo; solo hay
+// uno abierto a la vez y al abrir el menú están todos cerrados. Información va suelta.
 const MENU = [
-  { label: 'Avisos', icon: 'bell', run: () => openNotifSheet() },
-  { label: 'Sincronización en la nube', icon: 'cloud', run: () => openSyncSheet() },
-  { label: 'Vincular con TripCTRL', icon: 'plane', run: () => openTripSheet() },
-  { label: 'Vincular con DocCTRL', icon: 'link', run: () => openDocSheet() },
-  { label: 'Tono del lenguaje', icon: 'chat', run: () => openToneSheet() },
-  { label: 'Opciones de visualización', icon: 'palette', run: () => openDisplaySheet() },
-  { label: 'Exportar copia', icon: 'download', run: () => exportBackup() },
-  { label: 'Importar copia', icon: 'upload', run: () => $('import-input').click() },
+  { label: 'Ajustes', icon: 'gear', items: [
+    { label: 'Avisos', run: () => openNotifSheet() },
+    { label: 'Tono del lenguaje', run: () => openToneSheet() },
+    { label: 'Opciones de visualización', run: () => openDisplaySheet() },
+  ] },
+  { label: 'Nube y copias', icon: 'cloud', items: [
+    { label: 'Sincronización en la nube', run: () => openSyncSheet() },
+    { label: 'Exportar copia', run: () => exportBackup() },
+    { label: 'Importar copia', run: () => $('import-input').click() },
+  ] },
+  { label: 'Vínculos', icon: 'link', items: [
+    { label: 'Vincular con TripCTRL', run: () => openTripSheet() },
+    { label: 'Vincular con DocCTRL', run: () => openDocSheet() },
+  ] },
   { label: 'Información', icon: 'info', run: () => openInfoSheet() },
 ];
 
 function openMenu() {
   const menu = $('menu');
-  menu.innerHTML = MENU.map((m, i) =>
-    `<button class="menu-item" role="menuitem" data-i="${i}">${icon(m.icon, 20)}<span>${m.label}</span></button>`).join('');
-  menu.querySelectorAll('.menu-item').forEach((b) => b.addEventListener('click', () => {
+  menu.innerHTML = MENU.map((m, i) => (m.items ? `
+    <button class="menu-item menu-group" role="menuitem" aria-expanded="false" data-g="${i}">${icon(m.icon, 20)}<span>${m.label}</span><i class="menu-chev">${icon('next', 16)}</i></button>
+    <div class="menu-sub" role="group" aria-label="${m.label}" inert><div>
+      ${m.items.map((x, j) => `<button class="menu-item" role="menuitem" data-i="${i}" data-j="${j}"><span>${x.label}</span></button>`).join('')}
+    </div></div>` :
+    `<button class="menu-item" role="menuitem" data-i="${i}">${icon(m.icon, 20)}<span>${m.label}</span></button>`)).join('');
+  const groups = [...menu.querySelectorAll('.menu-group')];
+  groups.forEach((g) => g.addEventListener('click', () => {
+    const open = g.getAttribute('aria-expanded') !== 'true';
+    groups.forEach((x) => {
+      const on = x === g && open;
+      x.setAttribute('aria-expanded', String(on));
+      x.nextElementSibling.inert = !on;
+    });
+  }));
+  menu.querySelectorAll('.menu-item[data-i]').forEach((b) => b.addEventListener('click', () => {
+    const m = MENU[b.dataset.i];
+    const it = b.dataset.j === undefined ? m : m.items[b.dataset.j];
     closeMenu();
-    trackLabel(MENU[b.dataset.i].label);
-    MENU[b.dataset.i].run();
+    trackLabel(it.label);
+    it.run();
   }));
   const r = $('menu-btn').getBoundingClientRect();
   menu.style.top = `${r.bottom + 6}px`;
   menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  // Que no se salga de la pantalla (también con el móvil apaisado): se desplaza por dentro
+  menu.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 18)}px`;
   menu.hidden = false;
+  menu.scrollTop = 0;
   $('menu-btn').setAttribute('aria-expanded', 'true');
 }
 function closeMenu() {
