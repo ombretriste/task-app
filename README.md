@@ -2,11 +2,17 @@
 
 *by OmT Finance*
 
-Versión **0.18.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
+Versión **0.18.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
 
 App web instalable (PWA) para apuntar tareas pendientes con fecha límite y prioridad, ordenadas por prioridad, con un tic de «hecha» y avisos que se repiten más a menudo cuanto más urgente es la tarea.
 
 
+
+## Seguridad del servidor (desde la 0.18.1, como BingAPP 0.6.1)
+
+- **Contraseñas** (`api/_guard.js`, `checkAccount`): límite de intentos por cuenta y conexión (10 fallos cada 15 min), con un tope de 200 por cuenta y hora que solo frena a las conexiones desconocidas; una conexión que ya entró bien se recuerda 30 días. El fallo de una conexión no se borra cuando entra otra. Mismas claves en todas las apps (`<prefijo>:fail|known|failall:…`): el `peer-pull` comprueba las cuentas de TripCTRL (`trip:`) y DocCTRL (`doc:`) con el contador de esa app, y una cuenta inexistente sigue dando `peer-missing` sin contar como fallo.
+- **Avisos**: solo se aceptan suscripciones de los servicios push de los navegadores (`fcm.googleapis.com`, `*.push.apple.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`), como mucho 20 dispositivos nuevos por IP y hora; los envíos no siguen redirecciones y esperan 5 s como mucho. `?run` (misma URL, sin clave, para el cron) no hace nada si la pasada anterior empezó hace menos de 55 s.
+- Las comprobaciones `GET /api/sync` y `GET /api/push` solo dicen `configured`.
 ## Estilo (desde la 0.12.0, como UnderCTRL 2.0, PayCTRL 2.0 y las demás)
 
 - **Estilo Apple por defecto**: fondo liso negro o gris claro, cada prioridad como una lista agrupada con separadores (como Recordatorios), interruptores y botones de iOS, barra de material translúcido, colores del sistema (rojo, naranja y verde para las prioridades) y cifras en SF Pro Rounded (`html[data-ui="apple"]`, bloque al final de `styles.css`). El **estilo OmT** de siempre (fondos de color) queda como opción en ⋯ › Ajustes › Opciones de visualización (`display.ui`, también en `boot.js` antes de pintar).
@@ -62,7 +68,7 @@ Sin servidor, la app avisa solo mientras está abierta. En iPhone/iPad los aviso
 
 1. Importa el repositorio en [Vercel](https://vercel.com/new) con el preset **Other** (sin comando de compilación).
 2. En el proyecto de Vercel → **Storage**, conecta la base de datos **Upstash Redis** (puede ser la misma de UnderCTRL y PayCTRL: aquí todas las claves empiezan por `tsk:`). Vuelve a desplegar.
-3. Comprueba abriendo `https://<tu-app>.vercel.app/api/push`: debe decir `"configured": true`. Si dice `false`, la lista `vars` muestra qué variables de base de datos ve el servidor (solo nombres). Sirve cualquier par `…REST_API_URL` / `…REST_API_TOKEN`, tenga el prefijo que tenga. Tras conectar la base hay que volver a desplegar (Deployments → ⋯ → Redeploy).
+3. Comprueba abriendo `https://<tu-app>.vercel.app/api/push`: debe decir `"configured": true`. Si dice `false`, falta la base de datos (sirve cualquier par `…REST_API_URL` / `…REST_API_TOKEN`, tenga el prefijo que tenga). Tras conectar la base hay que volver a desplegar (Deployments → ⋯ → Redeploy).
 4. Crea un cron gratuito en [cron-job.org](https://cron-job.org) que abra `https://<tu-app>.vercel.app/api/push?run` cada 5 minutos. (El cron de Vercel en el plan gratuito solo permite una vez al día.)
 
 Las claves VAPID se generan solas la primera vez y se guardan en Redis (`tsk:vapid`).

@@ -1,5 +1,5 @@
 // Cambia la versión al modificar archivos para que los móviles descarguen la nueva versión
-const CACHE = 'taskctrl-v34';
+const CACHE = 'taskctrl-v35';
 const ASSETS = [
   './',
   'index.html',
